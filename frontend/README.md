@@ -68,29 +68,32 @@ npm run lint
 
 ```
 frontend/
-├── app/                    # Next.js App Router pages and layouts
-│   ├── layout.js           # Root layout with metadata and providers
-│   ├── page.js             # Homepage
+├── app/                    # Next.js App Router pages, layouts, and route handlers
+│   ├── api/                # Next.js API routes
+│   ├── admin/              # Admin pages
 │   ├── invite-friends/     # Referral invitation page
-│   ├── ref/[referralId]/   # Referral landing page
+│   ├── puzzles/            # Puzzle pages
+│   ├── layout.js           # Root layout with metadata and providers
+│   ├── page.tsx            # Homepage
 │   └── globals.css         # Global styles and CSS custom properties
-├── components/             # Reusable React components
-│   ├── navbar.jsx          # Navigation bar
-│   ├── footer.jsx          # Site footer
-│   ├── puzzle/             # Puzzle-related components
-│   ├── home/               # Homepage sections
-│   └── ui/                 # ShadCN UI primitives
+├── components/             # Shared React components
 ├── hooks/                  # Custom React hooks
-│   ├── useReferral.js      # Referral program logic
-│   └── usePuzzleReviews.js # Puzzle review data
-├── lib/                    # Utilities and configuration
-│   ├── data.js             # Terms of service content
-│   ├── utils.js            # Helper functions
-│   └── authOptions.ts      # NextAuth configuration
-├── services/               # API service layer
-├── store/                  # Zustand state stores
-└── public/                 # Static assets (images, icons, fonts)
+├── lib/                    # Shared utilities and configuration
+├── public/                 # Static assets
+├── services/               # API service modules
+├── src/lib/                # Low-level TypeScript utilities (not an app/router tree)
+└── store/                  # Zustand state stores
 ```
+
+### Directory conventions
+
+`app/` is the only route and layout tree. Put reusable UI in the top-level
+`components/`, shared hooks in `hooks/`, state in `store/`, and general
+application utilities in `lib/`. `src/` is reserved for low-level library
+modules such as the Stellar transaction verifier and wallet detector; do not
+add a second `src/app`, `src/components`, or other parallel feature tree. Use
+the `@/` alias for frontend-root imports. ESLint prevents `src/lib` modules
+from importing route, component, hook, service, or store modules.
 
 ## Key Dependencies
 
