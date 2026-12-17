@@ -71,9 +71,9 @@ USER nextjs
 
 EXPOSE 3000
 
-# Health check: poll the Next.js health route or root path.
+# Health check: poll the Next.js server using the built-in Node.js runtime (no wget dependency).
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
-  CMD wget -qO- http://localhost:3000/ || exit 1
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
 # The standalone output exposes a `server.js` entry point.
 CMD ["node", "server.js"]

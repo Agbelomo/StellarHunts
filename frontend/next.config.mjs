@@ -13,9 +13,12 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 // Policy is the most complex entry — see the inline comments for the
 // rationale behind each allowed origin.
 //
-// IMPORTANT: Next.js static-export mode does not execute `headers()`.  If
-// the project is ever switched to `output: 'export'` these headers must be
-// moved to the hosting platform (e.g. Vercel/CDN config).
+// IMPORTANT: Next.js static-export mode (`output: 'export'`) does not execute
+// `headers()`. Static preview/export builds MUST run through
+// `frontend/scripts/build-preview.mjs` (setting `STATIC_PREVIEW_HEADERS_ACK=1`),
+// which generates hosting-side `_headers` and `vercel.json` rules and injects
+// browser-enforced `<meta http-equiv>` CSP/referrer headers into exported HTML.
+// See `docs/security/static-preview-headers.md` for required CDN/hosting rules.
 
 /**
  * Build the CSP string.
@@ -88,7 +91,7 @@ export function buildCsp() {
  *   https://securityheaders.com
  *   https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
  */
-const securityHeaders = [
+export const securityHeaders = [
   // -------------------------------------------------------------------------
   // Content-Security-Policy
   // -------------------------------------------------------------------------
@@ -183,6 +186,17 @@ const securityHeaders = [
 const isStaticPreviewExport = process.env.NEXT_OUTPUT === 'export';
 const previewBasePath = process.env.NEXT_PUBLIC_BASE_PATH || undefined;
 
+// Deploy-time guard (issue #1150): prevent silent disabling of `headers()` when
+// running a static export outside the enforced preview pipeline.
+if (isStaticPreviewExport && process.env.STATIC_PREVIEW_HEADERS_ACK !== '1') {
+  throw new Error(
+    '[security-headers] Static export (NEXT_OUTPUT=export) disables Next.js headers(). ' +
+      'Run `node scripts/build-preview.mjs` to emit and validate static hosting security headers, ' +
+      'or set STATIC_PREVIEW_HEADERS_ACK=1 only when external CDN/hosting headers are enforced ' +
+      '(see docs/security/static-preview-headers.md).',
+  );
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Static-export mode only for PR preview builds (issue #769).
@@ -207,15 +221,21 @@ const nextConfig = {
   // ---------------------------------------------------------------------------
   // Security Headers
   // ---------------------------------------------------------------------------
-  async headers() {
-    return [
-      {
-        // Apply security headers to every route.
-        source: '/(.*)',
-        headers: securityHeaders,
-      },
-    ];
-  },
+  // Next.js ignores/warns on `headers()` when `output: 'export'` is set; omit
+  // it in export mode where hosting/meta artifacts enforce the policy instead.
+  ...(isStaticPreviewExport
+    ? {}
+    : {
+        async headers() {
+          return [
+            {
+              // Apply security headers to every route.
+              source: '/(.*)',
+              headers: securityHeaders,
+            },
+          ];
+        },
+      }),
 
   webpack: (config) => {
     // Module bundler alias resolution: maps '@' and '@/' to rootDir during 'next build' and 'next dev'.
