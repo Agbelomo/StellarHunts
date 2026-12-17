@@ -102,6 +102,33 @@ erDiagram
 
 Enum type: `reward_type_enum` with values `nft`, `token`, `badge`, `points`.
 
+## Runtime entity migration coverage & schema strategy
+
+`AppModule` configures `autoLoadEntities: true`, loading every entity registered via `TypeOrmModule.forFeature(...)` across feature modules. To eliminate schema drift and reliance on `synchronize`, migrations cover the complete runtime entity surface:
+
+| Migration | Tables / Objects Covered |
+|-----------|--------------------------|
+| `1690000000000-create-core-tables.ts` | `users`, `puzzles`, `puzzle_completions`, `reward`, `reward_claims` |
+| `1700000000000-create-contents-table.ts` | `contents` |
+| `1730000000000-add-unique-wallet-address.ts` | `UQ_USERS_WALLET_ADDRESS` constraint on `users` |
+| `1730000001000-create-achievement-tables.ts` | `achievement`, `player_achievement` |
+| `1735000000000-create-wallet-auth-tables.ts` | `wallet_challenges`, `wallet_sessions` |
+| `1740000000000-validate-puzzle-difficulty.ts` | `CHK_PUZZLES_DIFFICULTY` check constraint on `puzzles` |
+| `1745000000000-create-remaining-runtime-tables.ts` | `activity`, `admins`, `analytic`, `analytic_events`, `analytics_events`, `puzzle_stats_mv`, `api_keys`, `audit_logs`, `badges`, `user_badges`, `content_ratings`, `daily_reward_logs`, `indexed_events`, `feedback`, `geostat`, `hint`, `in_app_notifications`, `maintenance_config`, `milestone_templates`, `user_milestones`, `user_progress`, `puzzle_matches`, `puzzle_queue`, `nft_listing`, `nft_trade_offer`, `outbox_events`, `progress`, `promo_codes`, `promo_code_redemptions`, `puzzle_access_logs`, `categories`, `category_puzzles`, `puzzle_categories`, `puzzle_dependencies`, `draft_puzzles`, `forked_puzzles`, `puzzle_reviews`, `review_moderation`, `puzzle_answer_attempts`, `puzzle_submission`, `puzzle_test_cases`, `validation_results`, `puzzle_translations`, `puzzle_versions`, `quizzes`, `quiz_questions`, `quiz_options`, `referral_codes`, `referral_invites`, `referral_bonuses`, `report`, `prize_pools`, `prize_pool_payouts`, `sessions`, `streaks`, `streak_activities`, `time_trials`, `activity_logs`, `user_inventory_badges`, `nfts`, `inventory`, `user_rank`, `reactions`, `report_cards`, `user_settings`, `token_history`, `wallet`, plus `reward_claims.dedupeKey` and extended `puzzles` columns |
+
+> **Excluded / placeholder classes**:
+> - `src/game-mechanic/entities/*` are unwired prototype classes excluded from `AppModule` and `LEGACY_ENTITY_DIRS` (`entity-registration.ts`).
+> - `PuzzleComment` (`puzzle-comment.entity.ts`) and `RewardShop` (`reward-shop.entity.ts`) are non-decorated in-memory stubs without `@Entity()` decorators and do not map to database tables.
+
+### Production schema safety (`synchronize` disabled)
+
+Production deployments enforce `synchronize: false` at three layers:
+1. **Startup validation (`src/config/config.validation.ts`)**: `DATABASE_SYNC` defaults to `false` and rejects `DATABASE_SYNC=true` at boot when `NODE_ENV=production`.
+2. **Database config (`config/database.config.ts`)**: Evaluates `process.env.NODE_ENV !== 'production' && process.env.DATABASE_SYNC === 'true'`.
+3. **TypeORM factory (`src/app.module.ts` & `src/database/data-source.ts`)**: Explicitly guards `synchronize` behind `NODE_ENV !== 'production'`, while `AppDataSource` hardcodes `synchronize: false`.
+
+Deployments must apply schema changes either as a pre-deploy step (`npm --prefix backend run db:migrate`) or via `DATABASE_MIGRATIONS_RUN=true`.
+
 ## Running migrations
 
 Migrations are **versioned by the timestamp prefix in the filename** and run

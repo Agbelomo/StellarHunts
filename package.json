@@ -20,6 +20,8 @@
     "test:backend:e2e": "npm run --workspace backend test:e2e",
     "test:onchain": "cargo test --manifest-path onchain/Cargo.toml --workspace",
     "fmt:onchain": "cargo fmt --manifest-path onchain/Cargo.toml --all -- --check",
+    "docs:events:generate": "python3 scripts/check-contract-events.py --write",
+    "docs:events:check": "python3 scripts/check-contract-events.py --check",
     "changelog": "node scripts/changelog.mjs",
     "release:prepare": "node scripts/release.mjs",
     "release:check": "node scripts/check-release-version.mjs",

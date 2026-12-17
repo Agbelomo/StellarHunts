@@ -139,7 +139,13 @@ export const validationSchema = Joi.object({
   // `config/database.config.ts`, so they are validated as booleans here to
   // keep the two in agreement: `DATABASE_SYNC=yes` is a typo that would
   // otherwise silently disable schema synchronisation.
-  DATABASE_SYNC: Joi.boolean().default(false),
+  // Production deployments must disable `synchronize` and use migrations (#1203).
+  DATABASE_SYNC: Joi.boolean()
+    .default(false)
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.valid(false),
+    }),
   DATABASE_LOAD: Joi.boolean().default(false),
 
   // ── Stellar / Soroban ────────────────────────────────────────────────

@@ -104,7 +104,11 @@ import { GlobalExceptionFilter } from './common/exceptions/global-exception.filt
         // missing a `forFeature` registration.
         autoLoadEntities: true,
         migrations: [join(__dirname, '**', 'migrations', '*.{ts,js}')],
-        synchronize: configService.get('database.synchronize') === true,
+        // Production environments must rely exclusively on versioned migrations;
+        // never permit TypeORM `synchronize` when NODE_ENV === 'production' (#1203).
+        synchronize:
+          configService.get('NODE_ENV') !== 'production' &&
+          configService.get('database.synchronize') === true,
         migrationsRun: configService.get('database.migrationsRun') === true,
       }),
     }),
