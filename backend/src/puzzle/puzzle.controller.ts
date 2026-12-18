@@ -1,5 +1,6 @@
 import {
   Controller,
+  ClassSerializerInterceptor,
   Post,
   Get,
   Patch,
@@ -8,7 +9,9 @@ import {
   Body,
   Query,
   Req,
+  SerializeOptions,
   UseGuards,
+  UseInterceptors,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -27,6 +30,7 @@ import { Roles } from '../admin/roles.decorator';
 import { PuzzleService } from './puzzle.service';
 import { CreatePuzzleDto } from './dto/create-puzzle.dto';
 import { UpdatePuzzleDto } from './dto/update-puzzle.dto';
+import { DailyPuzzleDto, PublicPuzzleDto } from './dto/public-puzzle.dto';
 
 @ApiTags('Puzzles')
 @Controller()
@@ -34,9 +38,15 @@ export class PuzzleController {
   constructor(private readonly puzzleService: PuzzleService) {}
 
   @Get('puzzles/daily')
+  @UseInterceptors(ClassSerializerInterceptor)
+  @SerializeOptions({ excludeExtraneousValues: true })
   @ApiOperation({ summary: "Today's featured puzzle (rotates at UTC midnight)" })
-  @ApiResponse({ status: 200, description: 'Featured puzzle with bonus XP.' })
-  getDaily() {
+  @ApiResponse({
+    status: 200,
+    description: 'Featured puzzle with bonus XP.',
+    type: DailyPuzzleDto,
+  })
+  getDaily(): Promise<DailyPuzzleDto> {
     return this.puzzleService.getDailyPuzzle();
   }
 
@@ -105,10 +115,16 @@ export class PuzzleController {
   }
 
   @Get('puzzles/active')
+  @UseInterceptors(ClassSerializerInterceptor)
+  @SerializeOptions({ excludeExtraneousValues: true })
   @ApiOperation({ summary: 'Get active puzzles (public)' })
   @ApiQuery({ name: 'difficulty', required: false, type: String })
-  @ApiResponse({ status: 200, description: 'List of active puzzles.' })
-  findActive(@Query('difficulty') difficulty?: string) {
+  @ApiResponse({
+    status: 200,
+    description: 'List of active puzzles.',
+    type: [PublicPuzzleDto],
+  })
+  findActive(@Query('difficulty') difficulty?: string): Promise<PublicPuzzleDto[]> {
     return this.puzzleService.findActive(difficulty);
   }
 

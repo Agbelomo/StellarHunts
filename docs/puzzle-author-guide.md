@@ -46,13 +46,53 @@ repository root.
 
 - Send `Authorization: Bearer $TOKEN` on every admin request.
 - Answers are compared with `trim().toLowerCase()` on both sides (see
-  `PuzzleSubmissionService`). Authors should still publish answers in their
-  canonical form and avoid answers that only differ by case.
+  `PuzzleSubmissionService` and
+  [Canonical answer normalization rules](#canonical-answer-normalization-rules)).
+  Authors should still publish answers in their canonical form and avoid
+  answers that only differ by case.
 - Use one of the established difficulty values: `easy`, `medium`, `hard`, or
   `expert`. Discovery filters on the exact string.
 - Never put the solution in `title`, `description`, `hint`, or reward
   metadata. The public discovery response deliberately omits `solution` and
   `hint`.
+
+## Canonical answer normalization rules
+
+Puzzle solutions pass through two distinct stages: **storage sanitization** when
+authored and **submission comparison** when graded. Follow these rules so
+stored answers and player submissions always agree.
+
+### Storage rules (`PuzzleService`)
+
+- **Creation (`POST /admin/puzzles`)**: `sanitizeText()` strips HTML-like tags
+  (`/<[^>]*>/g`) and trims leading/trailing whitespace (`String.prototype.trim()`).
+  Original casing and internal whitespace are preserved in the database.
+- **Avoid angle-bracketed text in solutions**: Any substring matching `/<[^>]*>/g`
+  is removed on creation. Do not author answers that require `<...>` tokens.
+- **Immutability while active (`PATCH /admin/puzzles/:id`)**: Changing
+  `solution` on an active puzzle (`isActive: true`) is rejected with `400`.
+  Deactivate the puzzle first or create a new version.
+
+### Comparison rules (`PuzzleSubmissionService`)
+
+Off-chain grading evaluates:
+
+```ts
+answer.trim().toLowerCase() === puzzle.solution.trim().toLowerCase();
+```
+
+| Input characteristic | Backend (off-chain) | Soroban contract (on-chain) | Authoring guidance |
+|---|---|---|---|
+| Leading/trailing ASCII whitespace (`' '`, `\t`, `\r`, `\n`) | Stripped via `trim()` | Significant (byte-exact) | Store without surrounding whitespace |
+| Leading/trailing Unicode whitespace (e.g. NBSP `\u00A0`, `\u3000`) | Stripped via `trim()` | Significant (byte-exact) | Store without surrounding whitespace |
+| Internal whitespace (multiple spaces, tabs, newlines) | Preserved verbatim (not collapsed) | Preserved verbatim | Use single ASCII spaces; avoid tabs/newlines |
+| ASCII & Unicode case (`A–Z`, `É`/`é`, `Ω`/`ω`, `П`/`п`) | Folded via JS `toLowerCase()` | Exact (byte-level SHA-256) | Store canonical lowercase; note `ß` ≠ `ss` |
+| Unicode normalization (NFC `é` `\u00E9` vs NFD `e\u0301`) | **Not** normalized (mismatch) | **Not** normalized (mismatch) | Always store NFC-composed Unicode (or plain ASCII) |
+| Zero-width characters (e.g. `\u200B`) & punctuation | Preserved verbatim | Preserved verbatim | Strip invisible characters before authoring |
+
+For puzzles intended to work across both off-chain and on-chain grading paths,
+always author `solution` as a **lowercase, single-spaced, NFC-normalized**
+(ideally plain ASCII) string with no leading/trailing whitespace.
 
 ## Template
 

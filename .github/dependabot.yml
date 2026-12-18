@@ -43,6 +43,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      dev-dependencies:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
 
   # ── Frontend ────────────────────────────────────────────────────
   - package-ecosystem: "npm"
@@ -77,6 +82,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      testing-and-tooling:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
 
   # ── Backend ─────────────────────────────────────────────────────
   - package-ecosystem: "npm"
@@ -108,6 +118,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      dev-dependencies:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
 
   # ── Onchain (Cargo/Rust) ────────────────────────────────────────
   - package-ecosystem: "cargo"
@@ -128,6 +143,12 @@ updates:
       soroban:
         patterns:
           - "soroban-sdk"
+        update-types:
+          - "minor"
+          - "patch"
+      rust-crates:
+        patterns:
+          - "*"
         update-types:
           - "minor"
           - "patch"
@@ -165,3 +186,10 @@ updates:
       - "dependencies"
       - "ci"
     open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

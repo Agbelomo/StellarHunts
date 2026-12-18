@@ -654,6 +654,36 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Run unit tests
+      - name: Install Vitest coverage provider
         working-directory: frontend
-        run: npm test
+        run: npm install --no-save @vitest/coverage-v8@5
+
+      - name: Run unit tests with coverage
+        working-directory: frontend
+        run: npm run test:cov
+
+      - name: Publish frontend coverage summary
+        if: always()
+        working-directory: frontend
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node -e '
+              const s = require("./coverage/coverage-summary.json").total;
+              console.log("## Frontend coverage\n");
+              console.log("| Metric | Covered | Total | % |");
+              console.log("|--------|---------|-------|---|");
+              for (const k of ["lines", "statements", "functions", "branches"]) {
+                const m = s[k];
+                console.log(`| ${k} | ${m.covered} | ${m.total} | ${m.pct}% |`);
+              }
+            ' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload frontend coverage report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+          if-no-files-found: warn
+          retention-days: 7

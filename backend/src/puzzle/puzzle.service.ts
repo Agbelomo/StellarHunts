@@ -1,10 +1,12 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { plainToInstance } from 'class-transformer';
 import { Repository } from 'typeorm';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { Puzzle } from './puzzle.entity';
 import { CreatePuzzleDto } from './dto/create-puzzle.dto';
 import { UpdatePuzzleDto } from './dto/update-puzzle.dto';
+import { DailyPuzzleDto, PublicPuzzleDto } from './dto/public-puzzle.dto';
 import { sanitizeText } from '../common/sanitize-text';
 import { CRYPTOGRAPHY_PUZZLES } from './content/cryptography-puzzles';
 import { DAILY_BONUS_XP, pickDailyPuzzleId, utcDayKey } from './daily-puzzle';
@@ -62,7 +64,7 @@ export class PuzzleService {
   }
 
   /** The featured puzzle for today (UTC), without its solution or hint. */
-  async getDailyPuzzle(now: Date = new Date()) {
+  async getDailyPuzzle(now: Date = new Date()): Promise<DailyPuzzleDto> {
     const active = await this.puzzleRepository.find({ where: { isActive: true } });
     const id = pickDailyPuzzleId(
       active.map((p) => p.id),
@@ -70,14 +72,15 @@ export class PuzzleService {
     );
     const puzzle = active.find((p) => p.id === id);
     if (!puzzle) throw new NotFoundException('No puzzle is available today');
-    return {
-      id: puzzle.id,
-      title: puzzle.title,
-      description: puzzle.description,
-      difficulty: puzzle.difficulty,
-      day: utcDayKey(now),
-      bonusXp: DAILY_BONUS_XP,
-    };
+    return plainToInstance(
+      DailyPuzzleDto,
+      {
+        ...puzzle,
+        day: utcDayKey(now),
+        bonusXp: DAILY_BONUS_XP,
+      },
+      { excludeExtraneousValues: true },
+    );
   }
 
   /** Inserts the cryptography puzzle set, skipping titles that already exist. */
@@ -102,28 +105,13 @@ export class PuzzleService {
     return created;
   }
 
-  async findActive(difficulty?: string): Promise<Partial<Puzzle>[]> {
+  async findActive(difficulty?: string): Promise<PublicPuzzleDto[]> {
     const where: any = { isActive: true };
     if (difficulty) where.difficulty = difficulty;
     const puzzles = await this.puzzleRepository.find({ where });
-    // Exclude solution and hint
-    return puzzles.map(
-      ({
-        id,
-        title,
-        description,
-        difficulty,
-        rewardId,
-        createdAt,
-        updatedAt,
-      }) => ({
-        id,
-        title,
-        description,
-        difficulty,
-        rewardId,
-        createdAt,
-        updatedAt,
+    return puzzles.map((puzzle) =>
+      plainToInstance(PublicPuzzleDto, puzzle, {
+        excludeExtraneousValues: true,
       }),
     );
   }

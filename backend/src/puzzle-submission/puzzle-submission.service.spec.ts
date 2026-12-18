@@ -253,4 +253,78 @@ describe('PuzzleSubmissionService — grading boundary tests (issue #563)', () =
     expect(result.isCorrect).toBe(true);
     // The exact submission 'stellar' also matches sha256('stellar') on-chain.
   });
+
+  // ── 12. Canonical normalization edge cases (#1153) ──────────────────────
+
+  describe('whitespace, case, and unicode edge cases (#1153)', () => {
+    it('strips leading and trailing tabs, carriage returns, and newlines', async () => {
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle('stellar'));
+      mockSubmission('\t\r\nstellar\n\t', true);
+
+      const result = await service.submitAnswer(PLAYER, PUZZLE_ID, '\t\r\nstellar\n\t');
+      expect(result.isCorrect).toBe(true);
+    });
+
+    it('strips leading and trailing Unicode whitespace (NBSP and ideographic space)', async () => {
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle('stellar'));
+      mockSubmission('\u00A0stellar\u3000', true);
+
+      const result = await service.submitAnswer(PLAYER, PUZZLE_ID, '\u00A0stellar\u3000');
+      expect(result.isCorrect).toBe(true);
+    });
+
+    it('rejects internal tab or newline where solution has a single space', async () => {
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle('stellar lumen'));
+      mockSubmission('stellar\tlumen', false);
+
+      const tabResult = await service.submitAnswer(PLAYER, PUZZLE_ID, 'stellar\tlumen');
+      expect(tabResult.isCorrect).toBe(false);
+
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle('stellar lumen'));
+      mockSubmission('stellar\nlumen', false);
+
+      const newlineResult = await service.submitAnswer(PLAYER, PUZZLE_ID, 'stellar\nlumen');
+      expect(newlineResult.isCorrect).toBe(false);
+    });
+
+    it('folds non-Latin Unicode scripts via JS toLowerCase (Greek and Cyrillic)', async () => {
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle('ωμέγα'));
+      mockSubmission('ΩΜΈΓΑ', true);
+
+      const greekResult = await service.submitAnswer(PLAYER, PUZZLE_ID, 'ΩΜΈΓΑ');
+      expect(greekResult.isCorrect).toBe(true);
+
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle('привет'));
+      mockSubmission('ПРИВЕТ', true);
+
+      const cyrillicResult = await service.submitAnswer(PLAYER, PUZZLE_ID, 'ПРИВЕТ');
+      expect(cyrillicResult.isCorrect).toBe(true);
+    });
+
+    it('does not equate German eszett (ß) with ASCII ss', async () => {
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle('straße'));
+      mockSubmission('STRASSE', false);
+
+      const result = await service.submitAnswer(PLAYER, PUZZLE_ID, 'STRASSE');
+      expect(result.isCorrect).toBe(false);
+    });
+
+    it('does not normalize NFC vs NFD decomposed Unicode forms', async () => {
+      const nfc = 'caf\u00E9'; // precomposed é
+      const nfd = 'cafe\u0301'; // e + combining acute accent
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle(nfc));
+      mockSubmission(nfd, false);
+
+      const result = await service.submitAnswer(PLAYER, PUZZLE_ID, nfd);
+      expect(result.isCorrect).toBe(false);
+    });
+
+    it('preserves zero-width space characters rather than trimming them', async () => {
+      puzzleRepo.findOne.mockResolvedValue(makePuzzle('stellar'));
+      mockSubmission('\u200Bstellar', false);
+
+      const result = await service.submitAnswer(PLAYER, PUZZLE_ID, '\u200Bstellar');
+      expect(result.isCorrect).toBe(false);
+    });
+  });
 });

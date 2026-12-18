@@ -64,6 +64,16 @@ npm start
 npm run lint
 ```
 
+### Tests and Coverage
+
+```bash
+npm test          # Run Vitest unit tests
+npm run test:watch # Run Vitest in watch mode
+npm run test:cov  # Run unit tests with V8 coverage and threshold enforcement
+```
+
+Coverage configuration and baseline minimum thresholds live in `vitest.config.mjs` (lines: 15%, statements: 15%, functions: 15%, branches: 10%). CI publishes the coverage summary to the GitHub job summary and uploads `frontend/coverage` (including `lcov.info` and `coverage-summary.json`) as a workflow artifact.
+
 ## Project Structure
 
 ```
