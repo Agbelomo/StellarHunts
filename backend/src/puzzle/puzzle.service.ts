@@ -156,12 +156,39 @@ export class PuzzleService {
     return saved;
   }
 
+  /**
+   * Soft-deletes a puzzle by setting its `deletedAt` timestamp (issue #1172).
+   *
+   * The row is retained in the database so that FK references (submissions,
+   * audit logs, reward claims) and history remain intact.  TypeORM excludes
+   * soft-deleted rows from all standard `find*` queries automatically, so
+   * the puzzle disappears from every public and admin listing without any
+   * additional filter.  Call `restore()` to reverse the operation.
+   */
   async remove(id: string, actorId = 'system'): Promise<void> {
     const puzzle = await this.findOneAdmin(id);
-    await this.puzzleRepository.remove(puzzle);
-    await this.auditLogService.createLog(actorId, 'puzzle.delete', {
+    await this.puzzleRepository.softRemove(puzzle);
+    await this.auditLogService.createLog(actorId, 'puzzle.archive', {
       puzzleId: id,
     });
+  }
+
+  /**
+   * Restores a previously soft-deleted puzzle (issue #1172).
+   *
+   * Clears `deletedAt` so the puzzle becomes visible again in all queries.
+   */
+  async restore(id: string, actorId = 'system'): Promise<Puzzle> {
+    await this.puzzleRepository.restore(id);
+    await this.auditLogService.createLog(actorId, 'puzzle.restore', {
+      puzzleId: id,
+    });
+    const puzzle = await this.puzzleRepository.findOne({
+      where: { id },
+      withDeleted: true,
+    });
+    if (!puzzle) throw new NotFoundException('Puzzle not found');
+    return puzzle;
   }
 
   /** The featured puzzle for today (UTC), without its solution or hint. */
