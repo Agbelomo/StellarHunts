@@ -16,9 +16,11 @@ export default registerAs('database', () => ({
   // Name of the database/schema to connect to.
   name: process.env.DATABASE_NAME,
   // Whether TypeORM should auto-sync entity definitions to the DB schema.
-  // Convenient in development but risky in production (can cause data loss),
-  // so this should stay disabled ('false'/unset) outside local/dev environments.
-  synchronize: process.env.DATABASE_SYNC === 'true',
+  // Convenient in development but destructive in production (can drop columns),
+  // so synchronization is forcefully disabled when NODE_ENV === 'production'.
+  synchronize:
+    process.env.NODE_ENV !== 'production' &&
+    process.env.DATABASE_SYNC === 'true',
   // Whether to autoload entities (e.g. TypeOrmModule's autoLoadEntities option)
   // instead of requiring them to be listed explicitly.
   autoload: process.env.DATABASE_LOAD === 'true',

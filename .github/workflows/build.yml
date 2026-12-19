@@ -90,6 +90,8 @@ jobs:
               - 'frontend/**'
             onchain:
               - 'onchain/**'
+              - 'Contract-events.md'
+              - 'scripts/check-contract-events.py'
             # The generated API document/reference must be re-validated even
             # when edited directly, so a hand-edit fails the drift gate.
             docs:
@@ -163,6 +165,9 @@ jobs:
       - name: Format check
         working-directory: onchain
         run: cargo fmt --all -- --check
+
+      - name: Check contract event documentation freshness
+        run: python3 scripts/check-contract-events.py --check
 
       # ── cargo-deny ────────────────────────────────────────────
       # Audit dependencies for security advisories, license compliance,

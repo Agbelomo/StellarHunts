@@ -83,4 +83,20 @@ Mitigation: these packages are build/lint-time tooling; none of the affected cod
 
 Native secret scanning (GitHub "Secret scanning" and "Push protection") is a repository setting and cannot be enabled from a pull request; the Gitleaks workflow in `.github/workflows/security.yml` provides the equivalent CI enforcement. The Gitleaks scan runs over the full repository history; known false positives are allow-listed in `.gitleaks.toml`.
 
+### Updating Gitleaks
+
+`.github/workflows/security.yml` downloads a pinned Gitleaks `linux_x64` release tarball and verifies its SHA-256 digest with `sha256sum --check --strict` before extracting or executing the binary. Keep `.pre-commit-config.yaml` and `.github/workflows/security.yml` aligned on the same version when upgrading:
+
+1. Locate the target release on the official [Gitleaks Releases](https://github.com/gitleaks/gitleaks/releases) page (e.g. `vX.Y.Z`).
+2. Fetch the release's official `gitleaks_X.Y.Z_checksums.txt` asset and copy the SHA-256 digest for `gitleaks_X.Y.Z_linux_x64.tar.gz`:
+   ```bash
+   VERSION="X.Y.Z"
+   curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_checksums.txt" \
+     | grep "gitleaks_${VERSION}_linux_x64.tar.gz"
+   ```
+   *(Optional)* Independently download the tarball locally and confirm `sha256sum gitleaks_${VERSION}_linux_x64.tar.gz` matches the published digest.
+3. Update `GITLEAKS_VERSION` and `GITLEAKS_LINUX_X64_SHA256` in `.github/workflows/security.yml`.
+4. Update the matching `rev: vX.Y.Z` entry under `https://github.com/gitleaks/gitleaks` in `.pre-commit-config.yaml`.
+5. Open a pull request and confirm the `Secret scan` workflow job passes checksum verification and SARIF upload.
+
 The dependency-review job requires the repository's **Dependency graph** setting (Settings → Code security and analysis) to be enabled — GitHub does not expose that setting via a pull request. Until it is enabled, the job is advisory; it becomes a blocking gate automatically once the setting is turned on.
