@@ -3,9 +3,11 @@
  * frontend/scripts/check-security-headers.js
  *
  * CI helper that verifies all required security headers are configured in
- * next.config.mjs.  Run with:
+ * next.config.mjs, and optionally verifies static-export deployment artifacts
+ * when `--static-dir <dir>` is passed (issue #1150). Run with:
  *
  *   node frontend/scripts/check-security-headers.js
+ *   node frontend/scripts/check-security-headers.js --static-dir frontend/out
  *
  * Exits 0 when all checks pass, 1 when one or more checks fail.
  *
@@ -16,7 +18,7 @@
  *   "check:security-headers": "node scripts/check-security-headers.js"
  */
 
-import { createRequire } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
@@ -30,11 +32,13 @@ const __dirname = path.dirname(__filename);
 const configPath = path.resolve(__dirname, '..', 'next.config.mjs');
 let nextConfig;
 let buildCsp;
+let exportedSecurityHeaders;
 
 try {
   const mod = await import(pathToFileURL(configPath).href);
   nextConfig = mod.default;
   buildCsp = mod.buildCsp;
+  exportedSecurityHeaders = mod.securityHeaders;
 } catch (err) {
   console.error(`\n❌  Failed to import next.config.mjs:\n   ${err.message}\n`);
   process.exit(1);
@@ -50,6 +54,11 @@ if (typeof nextConfig.headers === 'function') {
   for (const group of headerGroups) {
     configuredHeaders.push(...group.headers);
   }
+} else if (
+  process.env.NEXT_OUTPUT === 'export' &&
+  Array.isArray(exportedSecurityHeaders)
+) {
+  configuredHeaders.push(...exportedSecurityHeaders);
 } else {
   console.error(
     '\n❌  next.config.mjs does not export a `headers()` function.\n' +
@@ -244,6 +253,71 @@ check('HSTS includes includeSubDomains', () => {
     `HSTS should include includeSubDomains: ${value}`,
   );
 });
+
+// 7. Static export deployment guard & artifacts (issue #1150)
+const args = process.argv.slice(2);
+const staticDirFlagIdx = args.indexOf('--static-dir');
+if (staticDirFlagIdx !== -1) {
+  const rawDir = args[staticDirFlagIdx + 1];
+  const staticDir = rawDir ? path.resolve(process.cwd(), rawDir) : null;
+
+  check('Static export directory argument is provided and exists', () => {
+    assert(Boolean(staticDir), 'Missing path after --static-dir');
+    assert(existsSync(staticDir), `Static export directory not found: ${staticDir}`);
+  });
+
+  if (staticDir && existsSync(staticDir)) {
+    const requiredHeaderKeys = [
+      'Content-Security-Policy',
+      'X-Frame-Options',
+      'X-Content-Type-Options',
+      'Referrer-Policy',
+      'Permissions-Policy',
+      'Strict-Transport-Security',
+      'X-DNS-Prefetch-Control',
+    ];
+
+    check('Static export includes _headers file with all required security headers', () => {
+      const headersFile = path.join(staticDir, '_headers');
+      assert(existsSync(headersFile), `Missing ${headersFile}`);
+      const content = readFileSync(headersFile, 'utf8');
+      assert(content.includes('/*'), '_headers must target /*');
+      for (const key of requiredHeaderKeys) {
+        assert(
+          content.includes(`${key}:`),
+          `_headers is missing required header: ${key}`,
+        );
+      }
+    });
+
+    check('Static export includes vercel.json with all required security headers', () => {
+      const vercelFile = path.join(staticDir, 'vercel.json');
+      assert(existsSync(vercelFile), `Missing ${vercelFile}`);
+      const parsed = JSON.parse(readFileSync(vercelFile, 'utf8'));
+      assert(Array.isArray(parsed.headers) && parsed.headers.length > 0, 'vercel.json missing headers array');
+      const keys = new Set(
+        parsed.headers.flatMap((rule) => (rule.headers || []).map((h) => h.key)),
+      );
+      for (const key of requiredHeaderKeys) {
+        assert(keys.has(key), `vercel.json is missing required header: ${key}`);
+      }
+    });
+
+    check('Static export index.html includes CSP and referrer meta tags for static hosts', () => {
+      const indexHtml = path.join(staticDir, 'index.html');
+      assert(existsSync(indexHtml), `Missing ${indexHtml}`);
+      const html = readFileSync(indexHtml, 'utf8');
+      assert(
+        html.includes('http-equiv="Content-Security-Policy"'),
+        'Exported index.html is missing <meta http-equiv="Content-Security-Policy">',
+      );
+      assert(
+        html.includes('name="referrer"'),
+        'Exported index.html is missing <meta name="referrer">',
+      );
+    });
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Summary

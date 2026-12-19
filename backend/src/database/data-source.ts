@@ -14,11 +14,10 @@ config();
 /**
  * TypeORM CLI DataSource used by `npm run db:migrate` and the seed script.
  *
- * Only the core entities covered by the baseline migration are listed.
- * The application connection (`src/app.module.ts`) still auto-loads every
- * entity registered through `TypeOrmModule.forFeature`; this DataSource is
- * intentionally narrow so schema tooling does not depend on the full
- * application module graph.
+ * Globs every runtime `*.entity.ts` file (plus `user-inventory` entity files,
+ * excluding unwired `game-mechanic/` prototypes) so `typeorm schema:log` and
+ * migration generation inspect the exact runtime entity surface loaded via
+ * `autoLoadEntities: true` in `AppModule` (#1203).
  */
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -27,7 +26,15 @@ export const AppDataSource = new DataSource({
   username: process.env.DATABASE_USER,
   password: process.env.DATABASE_PASSWORD,
   database: process.env.DATABASE_NAME,
-  entities: [User, Puzzle, PuzzleCompletion, Reward, RewardClaim],
+  entities: [
+    User,
+    Puzzle,
+    PuzzleCompletion,
+    Reward,
+    RewardClaim,
+    join(__dirname, '..', '!(game-mechanic)', '**', '*.entity.{ts,js}'),
+    join(__dirname, '..', 'user-inventory', 'entities', '*.{ts,js}'),
+  ],
   migrations: [join(__dirname, '..', '**', 'migrations', '*.{ts,js}')],
   synchronize: false,
   logging: process.env.TYPEORM_LOGGING === 'true',

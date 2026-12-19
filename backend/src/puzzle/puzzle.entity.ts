@@ -4,6 +4,7 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  DeleteDateColumn,
   Check,
 } from 'typeorm';
 import { PuzzleDifficulty } from './puzzle-difficulty.enum';
@@ -43,4 +44,16 @@ export class Puzzle {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  /**
+   * Soft-delete timestamp (issue #1172).
+   *
+   * When set, the puzzle is considered archived rather than permanently
+   * removed.  TypeORM's `@DeleteDateColumn` integrates with
+   * `Repository.softRemove()` / `Repository.restore()` and automatically
+   * excludes soft-deleted rows from normal `find*` queries while keeping the
+   * row in the database so that FK references and audit history remain intact.
+   */
+  @DeleteDateColumn({ nullable: true })
+  deletedAt?: Date;
 }

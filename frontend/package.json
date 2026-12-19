@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "check:config": "node scripts/check-json-keys.js tsconfig.json jsconfig.json",
+    "check:security-headers": "node scripts/check-security-headers.js",
     "lint": "npm run check:config && next lint",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -1,3 +1,27 @@
 {
-  "extends": ["next/core-web-vitals"]
+  "extends": ["next/core-web-vitals"],
+  "overrides": [
+    {
+      "files": ["src/lib/**/*.{js,jsx,ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/app/**",
+                  "**/components/**",
+                  "**/hooks/**",
+                  "**/services/**",
+                  "**/store/**"
+                ],
+                "message": "src/lib is for low-level utilities and must not depend on app-layer modules."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

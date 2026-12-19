@@ -1,7 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { plainToInstance } from 'class-transformer';
-import { Repository } from 'typeorm';
+import { FindOptionsOrder, FindOptionsWhere, Repository } from 'typeorm';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { Puzzle } from './puzzle.entity';
 import { CreatePuzzleDto } from './dto/create-puzzle.dto';
@@ -10,6 +13,27 @@ import { DailyPuzzleDto, PublicPuzzleDto } from './dto/public-puzzle.dto';
 import { sanitizeText } from '../common/sanitize-text';
 import { CRYPTOGRAPHY_PUZZLES } from './content/cryptography-puzzles';
 import { DAILY_BONUS_XP, pickDailyPuzzleId, utcDayKey } from './daily-puzzle';
+import { PuzzleDifficulty } from './puzzle-difficulty.enum';
+
+export interface AdminPuzzleListQuery {
+  page?: number;
+  limit?: number;
+  sortBy?: string;
+  sortOrder?: string;
+  difficulty?: string;
+  isActive?: boolean;
+}
+
+export interface AdminPuzzleListResult {
+  data: Puzzle[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+const DEFAULT_ADMIN_PUZZLE_PAGE_SIZE = 20;
+const MAX_ADMIN_PUZZLE_PAGE_SIZE = 100;
 
 @Injectable()
 export class PuzzleService {
@@ -28,8 +52,86 @@ export class PuzzleService {
     return this.puzzleRepository.save(puzzle);
   }
 
-  async findAllAdmin(): Promise<Puzzle[]> {
-    return this.puzzleRepository.find();
+  async findAllAdmin(
+    query: AdminPuzzleListQuery = {},
+  ): Promise<AdminPuzzleListResult> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? DEFAULT_ADMIN_PUZZLE_PAGE_SIZE;
+    if (!Number.isInteger(page) || page < 1) {
+      throw new BadRequestException('page must be a positive integer');
+    }
+    if (
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > MAX_ADMIN_PUZZLE_PAGE_SIZE
+    ) {
+      throw new BadRequestException(
+        `limit must be an integer between 1 and ${MAX_ADMIN_PUZZLE_PAGE_SIZE}`,
+      );
+    }
+
+    const sortBy = query.sortBy ?? 'createdAt';
+    const sortOrder = (query.sortOrder ?? 'DESC').toUpperCase();
+    if (sortOrder !== 'ASC' && sortOrder !== 'DESC') {
+      throw new BadRequestException(
+        `Invalid sortOrder: "${sortOrder}" (expected ASC or DESC)`,
+      );
+    }
+
+    const where: FindOptionsWhere<Puzzle> = {};
+    if (query.difficulty !== undefined) {
+      const difficulty = Object.values(PuzzleDifficulty).find(
+        (value) => value === query.difficulty,
+      );
+      if (!difficulty) {
+        throw new BadRequestException(
+          `Invalid difficulty: "${query.difficulty}"`,
+        );
+      }
+      where.difficulty = difficulty;
+    }
+    if (query.isActive !== undefined) {
+      where.isActive = query.isActive;
+    }
+
+    const order: FindOptionsOrder<Puzzle> = { id: 'ASC' };
+    switch (sortBy) {
+      case 'id':
+        order.id = sortOrder;
+        break;
+      case 'title':
+        order.title = sortOrder;
+        break;
+      case 'difficulty':
+        order.difficulty = sortOrder;
+        break;
+      case 'isActive':
+        order.isActive = sortOrder;
+        break;
+      case 'createdAt':
+        order.createdAt = sortOrder;
+        break;
+      case 'updatedAt':
+        order.updatedAt = sortOrder;
+        break;
+      default:
+        throw new BadRequestException(`Invalid sortBy field: "${sortBy}"`);
+    }
+
+    const [data, total] = await this.puzzleRepository.findAndCount({
+      where,
+      order,
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
   }
 
   async findOneAdmin(id: string): Promise<Puzzle> {
@@ -55,12 +157,39 @@ export class PuzzleService {
     return saved;
   }
 
+  /**
+   * Soft-deletes a puzzle by setting its `deletedAt` timestamp (issue #1172).
+   *
+   * The row is retained in the database so that FK references (submissions,
+   * audit logs, reward claims) and history remain intact.  TypeORM excludes
+   * soft-deleted rows from all standard `find*` queries automatically, so
+   * the puzzle disappears from every public and admin listing without any
+   * additional filter.  Call `restore()` to reverse the operation.
+   */
   async remove(id: string, actorId = 'system'): Promise<void> {
     const puzzle = await this.findOneAdmin(id);
-    await this.puzzleRepository.remove(puzzle);
-    await this.auditLogService.createLog(actorId, 'puzzle.delete', {
+    await this.puzzleRepository.softRemove(puzzle);
+    await this.auditLogService.createLog(actorId, 'puzzle.archive', {
       puzzleId: id,
     });
+  }
+
+  /**
+   * Restores a previously soft-deleted puzzle (issue #1172).
+   *
+   * Clears `deletedAt` so the puzzle becomes visible again in all queries.
+   */
+  async restore(id: string, actorId = 'system'): Promise<Puzzle> {
+    await this.puzzleRepository.restore(id);
+    await this.auditLogService.createLog(actorId, 'puzzle.restore', {
+      puzzleId: id,
+    });
+    const puzzle = await this.puzzleRepository.findOne({
+      where: { id },
+      withDeleted: true,
+    });
+    if (!puzzle) throw new NotFoundException('Puzzle not found');
+    return puzzle;
   }
 
   /** The featured puzzle for today (UTC), without its solution or hint. */

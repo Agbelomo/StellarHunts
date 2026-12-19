@@ -19,7 +19,7 @@ By participating in this project, you agree to follow the [Code of Conduct](CODE
 
 ```bash
 # Clone the repository
-git clone https://github.com/UnityChainx/StellarHunts.git
+git clone https://github.com/UnityChainxx/StellarHunts.git
 cd StellarHunts
 
 # Install frontend dependencies

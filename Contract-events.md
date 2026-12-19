@@ -1,67 +1,73 @@
-emove the unused Error::LevelImmutable variant from the game contract
-Repo Avatar
-UnityChainxx/StellarHunts
-Labels / Complexity: area:contracts, good first issue · Trivial — 1
+# Contract Events Reference
 
-Summary
-Error::LevelImmutable = 11 is declared in onchain/contracts/stellar_hunts/src/lib.rs but never raised anywhere in the crate - the only grep hit is the declaration itself. Dead error variants expand the contract's public error surface and mislead integrators into handling a code that can never occur.
+> **Auto-generated / CI-verified**: Generated from Soroban contract sources by `scripts/check-contract-events.py`.
+> Do not edit by hand — run `python3 scripts/check-contract-events.py --write` to regenerate, and `python3 scripts/check-contract-events.py --check` to verify freshness.
 
-Proposal
-Confirm with grep -rn "LevelImmutable" onchain/contracts/ that nothing references it.
-Either remove the variant and renumber nothing (leave a gap to keep existing codes stable), or attach it to the places that currently rely on other errors for immutable-level operations, whichever the PR author justifies.
-Either remove the variant and renumber nothing (leave a gap to keep existing codes stable), or attach it to the places that currently rely on other errors for immutable-level operations, whichever the PR author justifies.
-Either remove the variant and renumber nothing (leave a gap to keep existing codes stable), or attach it to the places that currently rely on other errors for immutable-level operations, whichever the PR author justifies.
-Record the decision in the contract error table if one exists.
-Acceptance criteria
- No unused Error variant remains in stellar_hunts/src/lib.rs.
- All remaining discriminants stay unique and unchanged.
- cargo test --workspace --locked passes.
-Getting started
-In scope: onchain/contracts/stellar_hunts/src/lib.rs.
-Verify: cd onchain && cargo build --workspace --tests --locked.
-Pattern-match against stellar_hunts_nft/src/lib.rs, whose Error enum has exactly the variants it uses.
+For full indexer ingestion rules and schema evolution invariants, see [`onchain/docs/event-schema.md`](onchain/docs/event-schema.md).
 
-Contract events use ad-hoc Symbol literals with no documented payload schema for indexers
-Repo Avatar
-UnityChainxx/StellarHunts
-Labels / Complexity: area:contracts, documentation · Medium — 5
+---
 
-Problem
-Both contracts publish events with inline Symbol::new(&env, "...") topics and positional tuples, for example:
+## StellarHunts Game Contract (`onchain/contracts/stellar_hunts`)
 
-question_added -> (question_id, level)
-question_updated -> (question_id, level)
-question_retired -> (question_id,)
-nft_contract_updated -> (old, new_address)
-answer_submitted -> (caller, question_id, level, is_correct)
-hint_requested -> (caller, question_id, level)
-level_completed -> (caller, level, next)
-level_badge_minted -> (player, level) in the game contract and (recipient, level, minter, admin) in the NFT contract
-player_initialized -> (player, Easy)
-There is no document listing topics, payload order or types. The two contracts use the same topic string level_badge_minted with different arities, so an indexer that keys on the topic will mis-decode one of them. onchain/docs/storage-versioning.md covers storage keys but not events.
+| Topic Symbol | Emitter Entrypoint(s) | Payload Tuple | Payload Types | Trigger Condition |
+| :--- | :--- | :--- | :--- | :--- |
+| `game_initialized` | `init()` | `(admin, schema_version)` | `(Address, u32)` | Contract `init()` called successfully |
+| `upgrader_updated` | `set_upgrader()` | `(upgrader,)` | `(Address,)` | `set_upgrader()` called by admin |
+| `contract_upgraded` | `upgrade()` | `(upgrader, new_wasm_hash)` | `(Address, BytesN<32>)` | `upgrade()` invoked by authorized upgrader |
+| `admin_transfer_proposed` | `propose_admin()` | `(current_admin, new_admin)` | `(Address, Address)` | `propose_admin()` called by active admin |
+| `admin_transfer_accepted` | `accept_admin()` | `(previous_admin, new_admin)` | `(Address, Address)` | `accept_admin()` called by pending admin |
+| `role_granted` | `grant_role()` | `(account, role)` | `(Address, Role)` | `grant_role()` called by admin |
+| `role_revoked` | `revoke_role()` | `(account, role)` | `(Address, Role)` | `revoke_role()` called by admin |
+| `question_added` | `add_question()`, `add_question_with_hash()` | `(question_id, level)` | `(u64, Levels)` | `add_question()` or `add_question_with_hash()` saves a new puzzle |
+| `question_updated` | `update_question()` | `(question_id, level)` | `(u64, Levels)` | `update_question()` updates puzzle details/level |
+| `question_per_level_updated` | `set_question_per_level()` | `(amount,)` | `(u32,)` | `set_question_per_level()` updates level capacity |
+| `question_retired` | `retire_question()` | `(question_id,)` | `(u64,)` | `retire_question()` soft-deletes a puzzle |
+| `nft_contract_updated` | `set_nft_contract_address()` | `(old_address, new_address)` | `(Option<Address>, Address)` | `set_nft_contract_address()` re-points NFT contract |
+| `reward_token_updated` | `set_reward_token()` | `(token,)` | `(Address,)` | `set_reward_token()` configures reward payout token |
+| `level_completed` | `submit_answer()` | `(caller, completed_level, next_level)` | `(Address, Levels, Levels)` | Final active question in level answered correctly |
+| `answer_submitted` | `submit_answer()` | `(caller, question_id, level, is_correct)` | `(Address, u64, Levels, bool)` | Player calls `submit_answer()` |
+| `puzzle_completed` | `complete_puzzle()` | `(caller, puzzle_id)` | `(Address, u64)` | `complete_puzzle()` verifies solution hash and records completion |
+| `puzzle_nft_claimed` | `claim_puzzle_nft()` | `(caller, puzzle_id)` | `(Address, u64)` | `claim_puzzle_nft()` mints puzzle completion NFT reward |
+| `reward_paid` | `try_payout_reward()` | `(recipient, puzzle_id, amount)` | `(Address, u64, i128)` | Reward token payout transferred during puzzle completion or claim |
+| `hint_requested` | `request_hint()` | `(caller, question_id, level)` | `(Address, u64, Levels)` | Player requests hint via `request_hint()` |
+| `level_badge_minted` | `mint_level_badge()` | `(player, level)` | `(Address, Levels)` | Player claims level completion NFT badge |
+| `contract_paused` | `pause()` | `(admin,)` | `(Address,)` | Admin invokes `pause()` |
+| `contract_unpaused` | `unpause()` | `(admin,)` | `(Address,)` | Admin invokes `unpause()` |
+| `event_created` | `create_event()` | `(event_id, start_time, end_time, multiplier_bps)` | `(u64, u64, u64, u32)` | Admin creates hunt event via `create_event()` |
+| `badge_staked` | `stake_badge()` | `(player, event_id, level)` | `(Address, u64, Levels)` | Player stakes level badge in active event |
+| `badge_unstaked` | `unstake_badge()` | `(player, event_id, level)` | `(Address, u64, Levels)` | Player unstakes badge from event |
+| `stake_slashed` | `slash_expired_stake()` | `(player, event_id, level)` | `(Address, u64, Levels)` | Stake is slashed after event expires |
+| `schema_migrated` | `migrate_schema()` | `(from_version, to_version)` | `(u32, u32)` | Admin runs `migrate_schema()` |
+| `player_initialized` | `initialize_player_progress()` | `(player, initial_level)` | `(Address, Levels)` | First player interaction auto-initializes progress |
 
-Root cause
-Events are written inline at each call site with no shared schema or documented shape.
+---
 
-Why this is architecturally hard
-Events are part of the integration contract with indexers and the backend. Freezing a schema means committing to payload ordering for every type, and the duplicate level_badge_minted topic must be resolved - either renamed or documented as two distinct emitters with distinguishable payloads.
-Soroban event payloads are positional; adding a field later breaks decoders. The design must say how the schema evolves (new topic vs appended field), mirroring the storage-versioning rules.
-Making the events truthful requires fixing the emission sites (for example level_completed currently reports the level being completed and the next level, which indexers may read as the current level).
-Proposed design
-Add onchain/docs/event-schema.md with a table of topic, contract, payload tuple, types, and emitter condition. Resolve the duplicate level_badge_minted topic and state the evolution rule.
+## StellarHunts NFT Contract (`onchain/contracts/stellar_hunts_nft`)
 
-Downstream impact
-backend/src/outbox/outbox.service.ts and backend/src/in-game-notifications consume event-like data; the backend integration should reference the schema. Any indexer deployed against the contracts needs the document.
+| Topic Symbol | Emitter Entrypoint(s) | Payload Tuple | Payload Types | Trigger Condition |
+| :--- | :--- | :--- | :--- | :--- |
+| `nft_initialized` | `init()` | `(admin, game_contract)` | `(Address, Address)` | NFT contract `init()` called successfully |
+| `admin_transfer_proposed` | `propose_admin()` | `(admin, new_admin)` | `(Address, Address)` | `propose_admin()` called by active admin |
+| `admin_transfer_accepted` | `accept_admin()` | `(previous_admin, new_admin)` | `(Address, Address)` | `accept_admin()` called by pending admin |
+| `nft_contract_paused` | `pause()` | `(admin,)` | `(Address,)` | Admin invokes `pause()` |
+| `nft_contract_unpaused` | `unpause()` | `(admin,)` | `(Address,)` | Admin invokes `unpause()` |
+| `level_badge_minted` | `mint_level_badge()` | `(recipient, level, minter, admin)` | `(Address, Levels, Address, Address)` | `mint_level_badge()` executed |
+| `puzzle_reward_minted` | `mint_puzzle_reward_nft()` | `(recipient, puzzle_id, puzzle_name, difficulty)` | `(Address, u64, String, String)` | `mint_puzzle_reward_nft()` executed |
+| `minter_role_granted` | `grant_minter_role()` | `(account,)` | `(Address,)` | Admin calls `grant_minter_role()` |
+| `minter_role_revoked` | `revoke_minter_role()` | `(account,)` | `(Address,)` | Admin calls `revoke_minter_role()` |
 
-Acceptance criteria
- Every event emitted by all three crates is listed with its payload types and conditions.
- level_badge_minted no longer collides across contracts, or the collision is explicitly documented with a distinguishing field.
- The document states the evolution rule (reserved topic names, never reorder payloads).
- A test asserts the payload shape for at least one event per contract.
-Out of scope
-Building an indexer.
+---
 
-Getting started
-In scope: onchain/docs/event-schema.md (new), both lib.rs event call sites.
-Verify: grep -rn "events()" onchain/contracts/*/src/lib.rs then cd onchain && cargo test --workspace --locked.
-Good first files to read: the env.events().publish calls in stellar_hunts/src/lib.rs and stellar_hunts_nft/src/lib.rs, onchain/docs/storage-versioning.md for the documentation style.
+## Updating Contract Event Documentation
+
+Whenever an `env.events().publish(...)` call is added, modified, or removed under `onchain/contracts/`:
+
+1. Update `EVENT_REGISTRY` in `scripts/check-contract-events.py` if adding/removing a topic or changing payload types.
+2. Regenerate the documentation:
+   ```bash
+   python3 scripts/check-contract-events.py --write
+   ```
+3. Verify no drift remains:
+   ```bash
+   python3 scripts/check-contract-events.py --check
+   ```

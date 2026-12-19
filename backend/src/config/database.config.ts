@@ -11,6 +11,8 @@ export default registerAs('database', () => ({
   user: process.env.DATABASE_USER,
   password: process.env.DATABASE_PASSWORD,
   name: process.env.DATABASE_NAME,
-  synchronize: toBoolean(process.env.DATABASE_SYNC),
+  synchronize:
+    process.env.NODE_ENV !== 'production' &&
+    toBoolean(process.env.DATABASE_SYNC),
   autoload: toBoolean(process.env.DATABASE_LOAD) || true,
 }));
