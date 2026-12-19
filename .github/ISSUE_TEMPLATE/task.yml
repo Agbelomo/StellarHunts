@@ -1,0 +1,27 @@
+name: Task
+description: Track technical work, maintenance, or documentation.
+title: "[Task]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Do not report security vulnerabilities in public issues. Use the private security reporting link on the issue chooser."
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What work needs to be done?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List the outcomes that will mark this task complete.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
