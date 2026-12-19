@@ -1,10 +1,15 @@
 {
   "name": "backend",
   "version": "0.1.0",
-  "description": "",
-  "author": "",
+  "description": "Backend API for StellarHunts — gamified blockchain puzzles with on-chain NFT rewards on Stellar / Soroban",
+  "author": "StellarHunts Contributors",
   "private": true,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/UnityChainxx/StellarHunts.git",
+    "directory": "backend"
+  },
   "scripts": {
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -85,7 +90,6 @@
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^11.1.0",
     "@nestjs/testing": "^11.0.6",
-    "@types/bcrypt": "^5.0.2",
     "@types/cors": "^2.8.18",
     "@types/express": "^5.0.2",
     "@types/ioredis": "^4.28.10",

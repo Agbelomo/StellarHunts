@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Post,
   Get,
@@ -7,6 +8,8 @@ import {
   Param,
   Body,
   Query,
+  DefaultValuePipe,
+  ParseIntPipe,
   Req,
   UseGuards,
   HttpCode,
@@ -28,6 +31,7 @@ import { ApiCommonErrorResponses } from '../common/decorators/api-common-respons
 import { PuzzleService } from './puzzle.service';
 import { CreatePuzzleDto } from './dto/create-puzzle.dto';
 import { UpdatePuzzleDto } from './dto/update-puzzle.dto';
+import { PuzzleDifficulty } from './puzzle-difficulty.enum';
 
 @ApiTags('Puzzles')
 @Controller()
@@ -58,10 +62,76 @@ export class PuzzleController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(AdminRole.ADMIN)
   @ApiOperation({ summary: 'Get all puzzles (admin)' })
-  @ApiResponse({ status: 200, description: 'List of puzzles.' })
-  @ApiCommonErrorResponses()
-  findAllAdmin() {
-    return this.puzzleService.findAllAdmin();
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: '1-based page number (default: 1).',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 20,
+    description: 'Page size from 1 to 100 (default: 20).',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    enum: ['id', 'title', 'difficulty', 'isActive', 'createdAt', 'updatedAt'],
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    enum: ['ASC', 'DESC'],
+    example: 'DESC',
+  })
+  @ApiQuery({
+    name: 'difficulty',
+    required: false,
+    enum: PuzzleDifficulty,
+  })
+  @ApiQuery({ name: 'isActive', required: false, type: Boolean })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Paginated puzzle list with data, total, page, limit, and totalPages.',
+    schema: {
+      type: 'object',
+      required: ['data', 'total', 'page', 'limit', 'totalPages'],
+      properties: {
+        data: { type: 'array', items: { type: 'object' } },
+        total: { type: 'integer', example: 42 },
+        page: { type: 'integer', example: 1 },
+        limit: { type: 'integer', example: 20 },
+        totalPages: { type: 'integer', example: 3 },
+      },
+    },
+  })
+  findAllAdmin(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: string,
+    @Query('difficulty') difficulty?: string,
+    @Query('isActive') isActive?: string,
+  ) {
+    let activeFilter: boolean | undefined;
+    if (isActive !== undefined) {
+      if (isActive !== 'true' && isActive !== 'false') {
+        throw new BadRequestException('isActive must be true or false');
+      }
+      activeFilter = isActive === 'true';
+    }
+    return this.puzzleService.findAllAdmin({
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+      difficulty,
+      isActive: activeFilter,
+    });
   }
 
   @Get('admin/puzzles/:id')

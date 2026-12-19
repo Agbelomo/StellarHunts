@@ -1,15 +1,23 @@
 ## Summary
 
-<!-- Brief description of what this PR accomplishes -->
+<!-- Briefly describe what this PR accomplishes and why. -->
 
 ## Changes
 
-<!-- List of concrete changes made -->
+<!-- List the concrete changes. -->
 
 ## Testing
 
-<!-- How the changes were tested -->
+<!-- List tests/checks run and any that were not run. -->
 
-## Related Issues
+## Related issues
 
-<!-- Closes #123, addresses #456, etc. -->
+<!-- Use closing references, for example: Closes #123 -->
+
+## Checklist
+
+- [ ] I have tested the changes or explained why testing was not possible.
+- [ ] I have updated relevant documentation.
+- [ ] I have considered security, privacy, and backwards compatibility.
+- [ ] I have added or updated tests for behavior changes.
+- [ ] I have not included secrets or unrelated changes.
