@@ -388,5 +388,6 @@ Set `SWAGGER_ENABLED=true` to expose it there. For example, once enabled:
 
 ```sh
 curl http://localhost:3001/docs-json
-curl http://localhost:3001/api/v1/health
+curl http://localhost:3001/healthz
+curl http://localhost:3001/readyz
 ```
